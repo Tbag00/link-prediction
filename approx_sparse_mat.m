@@ -1,4 +1,11 @@
 function B_hat = approx_sparse_mat(k, A, f, CS)
+    if nargin < 3
+        f = [];
+    end
+    if nargin < 4
+        CS = [];
+    end
+
     if ~isempty(f)
         %% codice di Krylov
         mvp = @(X) A * X;
@@ -19,6 +26,7 @@ function B_hat = approx_sparse_mat(k, A, f, CS)
     % s = O(k) funzionano bene quindi usiamo s = 4k
     if s <= 3*k
         s = 4*k;
+    end
 
     Y = randn(n, s) / sqrt(s);  % matrice rumore gaussiano di varianza 1/s come da paper
 

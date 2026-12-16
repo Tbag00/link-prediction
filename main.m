@@ -1,193 +1,92 @@
-%% main.m - Test e debug di approx_sparse_mat e SpaMRAM
-clear; clc; rng(42);
+%% main.m - Test minimali per approx_sparse_mat (errore in norma di Frobenius)
+% Esegue alcuni test su matrici sparse di dimensioni moderate per verificare
+% il funzionamento di approx_sparse_mat.m e misurare l'errore di
+% approssimazione in norma di Frobenius.
 
-% --- Parametri del test ---
-n        = 200;                 % dimensione della matrice (n x n)
-k_vals   = 5:5:25;              % valori di sparsita' da testare (con 4*k < n)
-num_runs = 10;                  % ripetizioni per mediare la casualita' di Y e A
-mean_rel = zeros(size(k_vals));
+clear; clc; close all;
+rng(42);  % Seed fisso per riproducibilita'
 
-fprintf('Avvio test su matrice sparsa %dx%d...\n', n, n);
+risultati = struct('nome', {}, 'n', {}, 'k', {}, 'err_abs', {}, 'err_rel', {}, 'tempo', {});
 
+%% Test 1: Matrice sparsa con esatta k_true-sparsita' per riga
+n1 = 150;
+k_true = 4;
+
+rows = repelem((1:n1).', k_true, 1);
+cols = zeros(n1 * k_true, 1);
+for i = 1:n1
+    idx = (i - 1) * k_true + (1:k_true);
+    cols(idx) = randperm(n1, k_true).';
+end
+vals = randn(n1 * k_true, 1);
+A1 = sparse(rows, cols, vals, n1, n1);
+
+fprintf('=== Test 1: Matrice esattamente %d-sparsa per riga (n = %d) ===\n', k_true, n1);
+risultati(end+1) = esegui_test('Test 1 (esatta)', A1, k_true);
+risultati(end+1) = esegui_test('Test 1 (k > k_true)', A1, k_true + 2);
+
+%% Test 2: Matrice tridiagonale (Laplaciano 1D, sparsita' <= 3 per riga)
+n2 = 200;
+e = ones(n2, 1);
+A2 = spdiags([-e, 2*e, -e], -1:1, n2, n2);
+
+fprintf('\n=== Test 2: Matrice tridiagonale / Laplaciano 1D (n = %d) ===\n', n2);
+risultati(end+1) = esegui_test('Test 2 (tridiag)', A2, 3);
+risultati(end+1) = esegui_test('Test 2 (tridiag)', A2, 5);
+
+%% Test 3: Matrice sparsa casuale (sprandn) al variare di k
+n3 = 150;
+densita = 0.03;  % ~4.5 elementi non nulli per riga in media
+A3 = sprandn(n3, n3, densita);
+k_vals = [2, 4, 6, 8, 10];
+
+fprintf('\n=== Test 3: Matrice sprandn (n = %d, densita = %.2f) al variare di k ===\n', n3, densita);
+err_rel_sweep = zeros(size(k_vals));
 for idx = 1:numel(k_vals)
-    k = k_vals(idx);
-    v_rel = zeros(1, num_runs);
-
-    for q = 1:num_runs
-        % Costruisco una matrice sparsa di test con circa k voci grandi per riga
-        % + piccolo rumore fuori supporto
-        A_true = full(sprandn(n, n, k / n)) + 1e-4 * randn(n, n);
-
-        % Test con f = [] (recupero diretto della matrice sparsa A_true)
-        B_hat = approx_sparse_mat(k, A_true, [], []);
-
-        % Errore relativo in norma spettrale (norma 2)
-        v_rel(q) = norm(A_true - B_hat, 2) / norm(A_true, 2);
-    end
-
-    mean_rel(idx) = mean(v_rel);
-    fprintf('k = %2d | Errore relativo medio (norma 2): %.3e\n', k, mean_rel(idx));
+    r = esegui_test('Test 3 (sprandn)', A3, k_vals(idx));
+    risultati(end+1) = r;
+    err_rel_sweep(idx) = r.err_rel;
 end
 
-% --- Grafico dei risultati ---
+%% Riepilogo finale
+fprintf('\n================================================================================\n');
+fprintf('RIEPILOGO ERRORI IN NORMA DI FROBENIUS\n');
+fprintf('================================================================================\n');
+fprintf('%-22s | %5s | %4s | %-12s | %-12s | %8s\n', ...
+    'Test', 'n', 'k', '||A-B||_F', 'Err. Rel.', 'Tempo(s)');
+fprintf('--------------------------------------------------------------------------------\n');
+for idx = 1:numel(risultati)
+    r = risultati(idx);
+    fprintf('%-22s | %5d | %4d | %12.4e | %12.4e | %8.3f\n', ...
+        r.nome, r.n, r.k, r.err_abs, r.err_rel, r.tempo);
+end
+fprintf('================================================================================\n');
+
+%% Grafico convergenza Test 3
 figure;
-semilogy(k_vals, mean_rel, '-o', 'LineWidth', 1.5);
-xlabel('Sparsita'' k');
-ylabel('Errore relativo medio ||A - B_{hat}||_2 / ||A||_2');
-title('Test SpaMRAM (Algoritmo 1) con CoSaMP');
+semilogy(k_vals, err_rel_sweep, '-o', 'LineWidth', 1.5, 'MarkerSize', 6);
 grid on;
+xlabel('Parametro di sparsita'' k');
+ylabel('Errore relativo ||A - B_{hat}||_F / ||A||_F');
+title(sprintf('Test 3: Errore in norma di Frobenius su sprandn (n = %d, d = %.2f)', n3, densita));
 
+%% Funzione locale di supporto
+function res = esegui_test(nome, A, k)
+    tic;
+    B_hat = approx_sparse_mat(k, A, [], []);
+    elapsed = toc;
 
-%% ========================================================================
-%  FUNZIONI LOCALI
-%  ========================================================================
-
-function B_hat = approx_sparse_mat(k, A, f, CS)
-% APPROX_SPARSE_MAT Approssima A oppure f(A) tramite SpaMRAM (Algoritmo 1).
-%
-% Input:
-%   k  - numero massimo di elementi dominanti da recuperare per riga
-%   A  - matrice quadrata (n x n)
-%   f  - (opzionale) function handle per f(A), es. @expm; [] per recuperare A
-%   CS - (opzionale) solver compressed sensing @(Phi, b, k); [] per CoSaMP
-
-    if nargin < 3, f = [];  end
-    if nargin < 4, CS = []; end
-
-    if ~isempty(f)
-        %% Codice di Krylov (placeholder: per test su matrici piccole usiamo f(A)*X)
-        mvp = @(X) f(A) * X;
+    err_abs = norm(A - B_hat, 'fro');
+    norm_A  = norm(A, 'fro');
+    if norm_A > 0
+        err_rel = err_abs / norm_A;
     else
-        mvp = @(X) A * X;
+        err_rel = 0;
     end
 
-    if isempty(CS)
-        opts = struct('printEvery', inf);
-        CS   = @(Phi, b, k_sp) CoSaMP(Phi, b, k_sp, [], opts);
-    end
+    fprintf('[%s] n=%d, k=%d -> ||A - B_hat||_F = %.4e, err_rel = %.4e (%.3f s)\n', ...
+        nome, size(A, 1), k, err_abs, err_rel, elapsed);
 
-    n = size(A, 1);
-
-    % Numero di misurazioni raccomandato teoricamente: s = ceil(2*k*log(n/k))
-    s = ceil(2 * k * log(n / k));
-
-    % CoSaMP richiede k < s/3 (quindi s > 3*k); usiamo s = 4*k se s <= 3*k
-    if s <= 3 * k
-        s = 4 * k;
-    end
-    s = min(s, n); % evita di superare la dimensione n della matrice
-
-    Y = randn(n, s) / sqrt(s);  % matrice gaussiana di varianza 1/s come da paper
-
-    B_hat = SpaMRAM(mvp, Y, k, CS);
-end
-
-
-function B_hat = SpaMRAM(mvp, Y, k, CS)
-% SPAMRAM Sparse Matrix Recovery Algorithm using Matvecs (Algoritmo 1).
-
-    if nargin < 4 || isempty(CS)
-        opts = struct('printEvery', inf);
-        CS   = @(Phi, b, k_sp) CoSaMP(Phi, b, k_sp, [], opts);
-    end
-
-    n     = size(Y, 1);
-    F_s   = mvp(Y);
-    B_hat = zeros(n, n);
-
-    Phi = Y.';
-    for i = 1:n
-        B_y_i      = F_s(i, :).';
-        B_hat(i, :) = CS(Phi, B_y_i, k).';   % B_hat_row = min z : B_y_i = Y^T * z
-    end
-end
-
-
-function [x, r, normR, residHist, errHist] = CoSaMP(A, b, k, errFcn, opts)
-% Implementazione compatibile con CoSaMP di Stephen Becker (2011/2012)
-% per rendere main.m eseguibile anche stand-alone.
-
-    if nargin < 4, errFcn = []; end
-    if nargin < 5 || isempty(opts), opts = struct(); end
-
-    printEvery  = get_opt(opts, 'printEvery', 1000);
-    maxiter     = get_opt(opts, 'maxiter', 100);
-    normTol     = get_opt(opts, 'normTol', 1e-10);
-    addK        = round(get_opt(opts, 'addK', 2 * k));
-    support_tol = get_opt(opts, 'support_tol', 1e-10);
-
-    Af = @(z) A * z;
-    At = @(z) A' * z;
-
-    r     = b;
-    Ar    = At(r);
-    N     = size(Ar, 1);
-    M     = size(r, 1);
-
-    if k > M / 3
-        error('k cannot be larger than M/3 (k=%d, s=%d)', k, M);
-    end
-
-    x         = zeros(N, 1);
-    ind_k     = [];
-    residHist = zeros(maxiter, 1);
-    errHist   = zeros(maxiter, 1);
-
-    for kk = 1:maxiter
-        y_sort  = sort(abs(Ar), 'descend');
-        cutoff  = max(y_sort(min(addK, N)), support_tol);
-        ind_new = find(abs(Ar) >= cutoff);
-
-        T   = union(ind_new, ind_k);
-        x_T = A(:, T) \ b;
-
-        cutoff_k = find_cutoff(x_T, k);
-        Tk       = find(abs(x_T) >= cutoff_k);
-        if numel(Tk) > k
-            [~, ord] = sort(abs(x_T(Tk)), 'descend');
-            Tk = Tk(ord(1:k));
-        end
-
-        ind_k      = T(Tk);
-        x          = zeros(N, 1);
-        x(ind_k)   = x_T(Tk);
-
-        r_old = r;
-        r     = b - A(:, ind_k) * x_T(Tk);
-        normR = norm(r);
-
-        if ~isempty(errFcn)
-            errHist(kk) = errFcn(x);
-        end
-        residHist(kk) = normR;
-
-        if ~mod(kk, printEvery)
-            fprintf('Iter %d: resid = %.2e\n', kk, normR);
-        end
-
-        if normR < normTol || norm(r - r_old) < normTol
-            residHist = residHist(1:kk);
-            errHist   = errHist(1:kk);
-            break;
-        end
-
-        Ar = At(r);
-    end
-end
-
-function val = get_opt(s, field, default)
-    if isfield(s, field) && ~isempty(s.(field))
-        val = s.(field);
-    else
-        val = default;
-    end
-end
-
-function tau = find_cutoff(x, k)
-    xs = sort(abs(x), 'descend');
-    if k > length(xs)
-        tau = xs(end) * 0.999;
-    else
-        tau = xs(k);
-    end
+    res = struct('nome', nome, 'n', size(A, 1), 'k', k, ...
+        'err_abs', err_abs, 'err_rel', err_rel, 'tempo', elapsed);
 end
