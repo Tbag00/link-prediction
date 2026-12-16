@@ -13,9 +13,9 @@ function B_hat = SpaMRAM(mvp, Y, k, CS)
     F_s   = mvp(Y);
     B_hat = zeros(n, n);
 
-    Phi = Y.';
+    Y_t = Y.';
     for i = 1 : n
         B_y_i      = F_s(i,:).';
-        B_hat(i,:) = CS(Phi, B_y_i ,k).';   % B_hat_row = min z : B_y_i = Y^T * z
+        B_hat(i,:) = CS(Y_t, B_y_i ,k).';   % B_hat_row = min z : B_y_i = Y^T * z
     end
 end
