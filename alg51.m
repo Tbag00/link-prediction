@@ -1,10 +1,11 @@
-function [gamma, i, j, it] = alg51(A, p, alpha, itmax, k)
+function [gamma, i, j, it] = alg51(A, p, alpha, itmax, k, opt)
     arguments
         A
         p
         alpha = 10
         itmax = 10
         k = 1       % potenza della matrice
+        opt = false
     end
     % Stima i p elementi di modulo massimo della matrice A (Algoritmo 5.1).
     % Restituisce i valori in gamma (ordine decrescente), le coordinate (i, j)
@@ -28,7 +29,7 @@ function [gamma, i, j, it] = alg51(A, p, alpha, itmax, k)
     x_row_idx = zeros(t, 1);
 
     for it = 1:itmax
-        Y = mat_mat_prod_approx(A, X, k);
+        Y = mat_mat_prod_approx(A, X, k, opt);
         [ynorms, indy, colnum] = argmax(Y, t);
         if it == 1 && t > 2
             % Prima iterazione: inizializza la top-p solo dalle colonne reali Y(:, 3:t)
@@ -42,7 +43,7 @@ function [gamma, i, j, it] = alg51(A, p, alpha, itmax, k)
         
         % Estrae le t righe più promettenti di A e ne cerca i t picchi per colonna
         W = sparse(indy, (1:t)', 1, m, t);
-        Z = mat_mat_prod_approx(A', W, k);
+        Z = mat_mat_prod_approx(A', W, k, opt);
         [znorms, indz, ~] = argmax(Z, t);
         if it > 1
             % Criteri di arresto: nessun miglioramento oppure colonne già visitate
