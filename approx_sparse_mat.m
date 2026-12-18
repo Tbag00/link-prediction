@@ -12,9 +12,8 @@ function [B_hat, re] = approx_sparse_mat(A, k, t, CS, f_exact)
     else
         mvp = @(X) mat_mat_prod_approx(A, X, t);
     end
-
     if isempty(CS)
-        opts = struct('printEvery', inf);
+        opts = struct('printEvery', inf, 'maxiter', 50);
         CS   = @(Y, b, k) CoSaMP(Y, b, k, [], opts);
     end
 
