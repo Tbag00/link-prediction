@@ -44,12 +44,11 @@ function [fBv, res_rkfit] = mat_vec_prod_approx(B, v, t, exact)
                       'stable', 1, 'tol', 1e-12));
 
     % Compute RAD
-    normv = norm(v);
     V = rat_krylov(B, v, xi);
 
     % Compute approximation
     Bm = V' * B * V;
-    fBv = V * f1(Bm) * normv;
+    fBv = V * f1(Bm) * norm(v);
 
     if ~isempty(exact)
         res_rkfit = norm(fBv - exact) / norm(exact);
