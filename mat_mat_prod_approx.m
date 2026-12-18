@@ -12,7 +12,8 @@ function [fBv, res_rkfit] = mat_mat_prod_approx(B, v, t, exact)
     opts.maxit = 1000;
 
     lambda_max = eigs(B, 1, 'largestreal', opts);
-    lb = 1;
+    lambda_min = eigs(B, 1, 'smallestreal', opts);
+    lb = 0.95 * lambda_min;
     ub = 1.05 * lambda_max;
 
     k_max = 15; % numero massimo poli
