@@ -1,6 +1,7 @@
-function [gamma, i, j, it] = alg52(A, p, alpha, itmax)
-% Stima i p elementi di modulo massimo della matrice A (Algoritmo 5.2)
-% con mascheramento (deflation) delle entrate già trovate.
+function [gamma, i, j, it] = alg51(A, p, alpha, itmax)
+% Stima i p elementi di modulo massimo della matrice A (Algoritmo 5.1).
+% Restituisce i valori in gamma (ordine decrescente), le coordinate (i, j)
+% e il numero di iterazioni effettuate it.
 
 [m, n] = size(A);
 gamma = zeros(p, 1); i = zeros(p, 1); j = zeros(p, 1);
@@ -17,34 +18,24 @@ else, prev_ind = randperm(n, t - 2)';
 end
 
 % Mappa la colonna locale di X/Y nell'indice di colonna reale in A
-% e memorizza i valori con segno delle entrate mascherate
 x_row_idx = zeros(t, 1);
-vals = zeros(p, 1);
 
 for it = 1:itmax
-    Y = A * X;
-    if it > 1
-        % Maschera in Y i contributi delle entrate già salvate in (i, j)
-        M = sparse(i(i > 0), j(i > 0), vals(i > 0), m, n);
-        Y = Y - M * X;
-    end
+    Y = mat_mat_prod_approx(A, X, 0.5);
     [ynorms, indy, colnum] = argmax(Y, t);
     if it == 1 && t > 2
         % Prima iterazione: inizializza la top-p solo dalle colonne reali Y(:, 3:t)
         [gamma, i, j_local] = argmax(Y(:, 3:t), p);
         j = prev_ind(j_local);
-        vals = full(A(sub2ind([m, n], i, j)));
     elseif it > 1
         % Iterazioni successive: fonde i nuovi candidati reali con la top-p corrente
         [gamma, i, j, improved] = update_top_p(gamma, i, j, ynorms, indy, x_row_idx(colnum), p);
         if ~improved, break; end
-        vals = full(A(sub2ind([m, n], i, j)));
     end
-
-    % Estrae le t righe più promettenti di A e maschera le entrate già trovate
+    
+    % Estrae le t righe più promettenti di A e ne cerca i t picchi per colonna
     W = sparse(indy, (1:t)', 1, m, t);
-    M = sparse(i(i > 0), j(i > 0), vals(i > 0), m, n);
-    Z = A' * W - M' * W;
+    Z = mat_mat_prod_approx(A', W, 0.5);
     [znorms, indz, ~] = argmax(Z, t);
     if it > 1
         % Criteri di arresto: nessun miglioramento oppure colonne già visitate
