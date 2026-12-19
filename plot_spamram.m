@@ -1,6 +1,6 @@
 %% Plot essenziali benchmark SpaMRAM
 clear; clc; close all;
-load('results_spamram.mat'); % N_list, k_ratios, t_list, time_res, nnz_res
+load('results_spamram.mat'); % N_list, k_ratios, t_list, time_res, nnz_res DA GENERARE CON test_spamram.m
 
 % Indici fissi
 [~, iT_fix] = min(abs(t_list - 0.4));   % t più vicino a 0.4

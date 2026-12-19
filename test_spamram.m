@@ -2,7 +2,7 @@
 clear; clc; close all;
 rng(67);
 
-% N_list   = [10000, 20000, 30000, 50000]; %, 75000, 100000];
+% N_list   = [10000, 20000, 30000, 50000]; %, 75000, 100000]; % decisamente troppo costoso
 % k_ratios = [0.001, 0.005, 0.01, 0.02, 0.05];
 % t_list   = 0.2:0.2:1;
 
@@ -27,7 +27,7 @@ for iN = 1:numN
         rho = k_ratios(iK);
         k = max(1, round(rho * n)); % numero di zeri
 
-        % Matrice sparsa simmetrica definita positiva (dominanza diagonale)
+        % Matrice sparsa simmetrica definita positiva
         A = sprandsym(n, k);
         d = sum(abs(A), 2) + 1;
         A = A + spdiags(d, 0, n, n);
@@ -45,4 +45,3 @@ for iN = 1:numN
         end
     end
 end
-

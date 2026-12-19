@@ -1,3 +1,4 @@
+% funzione presa da forum di matlab
 function [x,r,normR,residHist, errHist] = CoSaMP( A, b, k, errFcn, opts )
 % x = CoSaMP( A, b, k )
 %   uses the Compressive Sampling Matched Pursuit (CoSaMP) algorithm

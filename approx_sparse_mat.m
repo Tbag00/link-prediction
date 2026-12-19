@@ -1,3 +1,4 @@
+% approssima matrice sparsa e funzione di matrice utilizzando SpaMRAM
 function [B_hat, re] = approx_sparse_mat(A, k, t, CS, f_exact)
     arguments
         A              % matrice a cui applicare la funzione
@@ -18,9 +19,11 @@ function [B_hat, re] = approx_sparse_mat(A, k, t, CS, f_exact)
     end
 
     n = size(A, 1);
-    s = ceil(2 * k * log(n / k));  % numero di misurazioni
+    s = ceil(2 * k * log(n / k));  % numero di misurazioni per compressed sensing
+                                   % il paper richiede O(k * log n) 
 
-    % CoSaMP richiede s > 3*k
+    % CoSaMP richiede s > 3*k misurazioni, il paper di SpaMRAM inoltre 
+    % dichiara che s = O(k) funziona empiricamente
     if s <= 4*k
         s = 4*k;
     end

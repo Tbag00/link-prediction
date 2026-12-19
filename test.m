@@ -1,4 +1,5 @@
-%% TEST 1: Matrice gigante a blocchi diagonali permutata (Ground Truth esatta)
+% altro test per alg 51
+% Matrice gigante a blocchi diagonali permutata (Ground Truth esatta)
 clear; clc; rng(67);
 
 n = 100000;          % Dimensione totale della matrice (scegli un multiplo di m)
